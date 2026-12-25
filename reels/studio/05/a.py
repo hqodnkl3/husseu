@@ -1,87 +1,85 @@
-import numpy as np,soundfile as sf,subprocess
-R=48000;D=33.4;N=int(D*R);g=np.random.default_rng(9);m=np.zeros(N+4*R)
-subprocess.run('ffmpeg -v error -y -i n.mp3 -ar 48000 -ac 1 v.wav',shell=True)
-def put(x,t,a):
-    i=int(t*R);m[i:i+len(x)]+=x*a
-def ar(d): return np.arange(int(d*R))/R
+# صوت ريلز 05: موسيقى واحدة متواصلة + مؤثرات ناعمة + جملة معلّق واحدة بلا قص
+import numpy as np,soundfile as sf
+from scipy.signal import butter,sosfiltfilt,fftconvolve
+R=48000;D=33.4;N=int(D*R);P=N+3*R;g=np.random.default_rng(5);MU=np.zeros((P,2));FX=np.zeros((P,2))
+ar=lambda d:np.arange(int(d*R))/R
 nz=lambda n:g.normal(size=n)
-def doum(): x=ar(.35);return np.sin(2*np.pi*(72*x+3*(1-np.exp(-x*30))))*np.exp(-x*9)
-def tek(k=1): x=ar(.12);return (np.sin(2*np.pi*410*x)*.5+np.diff(nz(len(x)+1))*.5)*np.exp(-x*38)*k
-def rq(): x=ar(.09);return np.diff(nz(len(x)+1))*np.exp(-x*50)*.4
-def oud(f,d=.6): x=ar(d);return sum(np.sin(2*np.pi*f*k*x*(1+.0004*k*k))/k**1.2*np.exp(-x*(5+2.4*k)) for k in range(1,9))*np.minimum(1,x*900)
-def bass(f,d): x=ar(d);return np.tanh(2*np.sin(2*np.pi*f*x))*np.minimum(1,(d-x)*30)*np.minimum(1,x*200)
-def wh(d,a=1): x=ar(d);n=np.convolve(nz(len(x)),np.ones(14)/14,'same');return n*np.sin(np.pi*x/d)**2*2.2
-def pop(t,f=700,a=.4): y=ar(.12);put(np.sin(2*np.pi*(f*y+1800*y*y))*np.exp(-y*26),t,a)
-def clk(t,a=1): y=ar(.05);put(nz(len(y))*np.exp(-y*160)+np.sin(2*np.pi*1500*y)*np.exp(-y*110),t,a)
-def hum(t0,t1,f=50,a=.1): y=ar(t1-t0);put((np.sin(2*np.pi*f*2*y)+.5*np.sin(2*np.pi*f*4*y)+.25*np.sign(np.sin(2*np.pi*f*2*y)))*np.minimum(1,y*12)*np.minimum(1,(t1-t0-y)*12),t0,a)
+def flt(x,lo=None,hi=None):
+    if lo:x=sosfiltfilt(butter(2,lo,'high',fs=R,output='sos'),x)
+    if hi:x=sosfiltfilt(butter(2,hi,'low',fs=R,output='sos'),x)
+    return x
+def put(B,x,t,a,pan=0,at=.003,rl=.03):
+    x=x.copy();n=len(x);k=min(int(at*R),n//2);r=min(int(rl*R),n//2);x[:k]*=np.sin(np.linspace(0,np.pi/2,k))**2;x[-r:]*=np.cos(np.linspace(0,np.pi/2,r))**2
+    i=int(t*R);x=x[:P-i];B[i:i+len(x),0]+=x*a*np.cos((pan+1)*np.pi/4)*1.414;B[i:i+len(x),1]+=x*a*np.sin((pan+1)*np.pi/4)*1.414
 b=60/114
-H=[0,1,4,5,7,8,11,12]
-mel=[4,3,4,5,4,3,2,None,3,2,3,4,3,2,1,None]
-def groove(a,z,gn=1,full=True,root=146.8):
-    t=a;i=0
-    while t<z-.05:
-        s=i%8
-        if s in(0,3,4): put(doum(),t,(.8 if s!=3 else .5)*gn)
-        if s in(1,2,6): put(tek(),t,.4*gn)
-        put(rq(),t,.25*gn)
-        if s in(0,4): put(bass(root/2*(1 if (i//8)%4!=2 else 2**(1/12)),b*.9),t,.16*gn)
-        n=mel[i%16]
-        if full and n is not None: put(oud(root*2*2**(H[n]/12)),t,.2*gn)
-        t+=b/2;i+=1
-def sneak(a,z):
-    t=a;i=0;s=[0,None,4,None,1,None,0,-1]
-    while t<z-.05:
-        n=s[i%8]
-        if n is not None: put(oud(146.8*2**(n/12),.5),t,.3)
-        if i%2: put(rq(),t,.2)
-        t+=b/2;i+=1
-def spin(t0,t1,a=.13):
-    y=ar(t1-t0);f=38+95*(1-np.exp(-y*2.2));ph=2*np.pi*np.cumsum(f)/R;put((np.tanh(1.6*np.sin(ph))+.4*np.sin(3*ph)+.12*nz(len(y)))*np.minimum(1,(t1-t0-y)*9)*np.minimum(1,y*9),t0,a)
-
-def meow(t,up=1,a=.16,d=.5): y=ar(d);f=(620+300*np.sin(np.pi*(y/d)**.7)*up);ph=2*np.pi*np.cumsum(f)/R;put((np.sin(ph)+.45*np.sin(2*ph)+.2*np.sin(3*ph))*np.sin(np.pi*y/d)**.6,t,a)
-def slide(t,f0,f1,d,a=.2): y=ar(d);f=np.linspace(f0,f1,len(y));put(np.sin(2*np.pi*np.cumsum(f)/R)*np.sin(np.pi*y/d)**.5,t,a)
-def boomn(t,a=1): y=ar(1.3);put(np.convolve(nz(len(y)),np.ones(13)/13,'same')*np.exp(-y*2.6)*2.4,t,.8*a);put(doum(),t,1.6*a)
-def siz(t0,t1,a=.035): y=ar(t1-t0);put(np.diff(nz(len(y)+1))*np.minimum(1,(t1-t0-y)*8)*np.minimum(1,y*8)*(.7+.3*np.sin(2*np.pi*7*y)),t0,a)
-siz(0,3.6);groove(0,2.6,1);meow(.35,1,.12);clk(2.05,1.3);put(doum(),2.05,.8);spin(2.15,3.6,.2);sneak(2.65,3.55);slide(2.7,200,900,.85,.12)
-boomn(3.6,1.3);put(wh(1.0),3.6,1.2);hum(3.6,3.7,50,.1)
-for i in range(3): put(wh(.35),3.75+i*.28,.6)
-for t in(5.05,5.32): pop(t,1200,.35)
-y=ar(.25);put(nz(len(y))*np.exp(-y*16)*.5+np.sin(2*np.pi*260*y)*np.exp(-y*14),5.45,.4);slide(5.45,500,180,.35,.15)
-sneak(5.92,6.85)
-for i,t in enumerate((5.98,6.12,6.26,6.4,6.54,6.68)): put(tek(),t,.7);clk(t+.05,.3)
-put(doum(),6.88,1.5);clk(6.88,1);meow(7.2,-1,.1,.4)
-y=ar(.6);put(np.sin(2*np.pi*(300*y+900*y*y))*(np.sin(2*np.pi*24*y)*.5+.5)+.25*nz(len(y)),7.8,.2)
-sneak(8.45,10.0);meow(9.05,1.3,.12,.4);pop(8.7,800);pop(9.35,900)
-put(wh(.9),10.3,.9);clk(10.35,.8);groove(10.05,11.4,.55,False)
-for t,f in((11.4,0),(11.9,4),(12.4,7)): put(oud(293.7*2**(f/12),1.0),t,.5);put(doum(),t,.9);clk(t,.5)
-for i in range(6): put(oud(293.7*2**((0,4,7)[i%3]/12),.4),12.9+i*.13,.3)
-groove(13.7,17.75,.85);hum(13.7,17.7,50,.03)
-for i in range(8): put(wh(.25),14.25+i*.44,.22)
-meow(15.85,1.4,.13,.45)
-for i in range(16): put(tek(),15.85+i*.118,.22)
-clk(18.35,1.6);put(doum(),18.35,1.9);y=ar(.9);put(np.sin(2*np.pi*(180*y-70*y*y))*np.exp(-y*2.6),18.4,.3);pop(18.6,900)
-sneak(18.95,19.3);slide(19.3,300,1100,.7,.2);put(wh(.7),19.3,.6);clk(20.05,1.5);clk(20.13,1.5);put(doum(),20.08,1.3);pop(20.2,1000)
-groove(20.85,21.3,.7,False)
-y=ar(.42);put(np.sin(2*np.pi*(1500*y-900*y*y)+2*np.sin(2*np.pi*31*y))*np.minimum(1,(.42-y)*8),21.25,.2);meow(21.3,-1,.14,.4)
-groove(21.7,24.65,1)
-for i in range(11): put(tek(),21.75+i*.118,.2)
-spin(23.15,24.7,.1);put(wh(1.2),23.2,.45);siz(23.15,24.7);meow(23.7,1.2,.13)
-spin(24.7,26.15,.22);slide(24.7,250,1300,1.3,.13)
-for i in range(6): slide(24.8+.12*i,700+90*i,1500,.18,.16);clk(25.3+.12*i,.6)
-meow(24.95,1.8,.2,1.0);pop(25.75,500,.5)
-put(wh(.35),26.2,.5);groove(26.25,33.0,.75);pop(27.2);pop(27.35,850);put(wh(.3),28.4,.4)
-y=ar(.14);put(np.sign(np.sin(2*np.pi*1850*y))*.4,29.3,.35)
-for i,n in enumerate((0,4,7,11,14)): put(oud(440*2**(n/12),1),29.45+i*.05,.18)
-put(wh(.35),31.05,.4)
-for t,f in((31.2,600),(31.4,800),(31.5,900),(31.65,1050)): pop(t,f,.35)
-meow(32.7,1,.12)
-v,_=sf.read('v.wav');v=v/np.abs(v).max()*.95;V=np.zeros(N)
-def say(a0,a1,t,sp=1.0):
-    x=v[int(a0*R):int(a1*R)].copy();f=int(.012*R);x[:f]*=np.linspace(0,1,f);x[-f*2:]*=np.linspace(1,0,f*2)
-    if sp!=1:
-        sf.write('q.wav',x,R);subprocess.run(f'ffmpeg -v error -y -i q.wav -af atempo={sp} q2.wav',shell=True);x,_=sf.read('q2.wav')
-    i=int(t*R);x=x[:N-i];V[i:i+len(x)]+=x;print(t,round(t+len(x)/R,2))
-say(2.83,3.88,1.5);say(6.28,6.74,7.84);say(7.33,7.64,8.48);say(11.24,12.60,10.02);say(15.40,17.22,13.66,1.1);say(27.02,29.42,26.25,1.12);say(29.42,32.30,28.42,1.12);say(32.30,34.5,31.1,1.1)
-q=np.sqrt(np.convolve(V**2,np.ones(9600)/9600,'same'));V*=np.clip(.16/np.maximum(q,.03),.8,1.7)
-m=np.tanh(m[:N]);e=np.convolve(np.abs(V),np.ones(4800)/4800,'same');m*=1-.55*np.clip(e*9,0,1);k=int(.2*R);m[-k:]*=np.linspace(1,0,k)
-sf.write('mix.wav',np.tanh(V+m*.52)*.85,R)
+# ---- الآلات
+x=ar(.42);DM=np.sin(2*np.pi*(62*x+2.6*(1-np.exp(-x*32))))*np.exp(-x*8.5)
+x=ar(.13);TK=(np.sin(2*np.pi*395*x)*.6*np.exp(-x*42)+flt(nz(len(x)),1200,7000)*.5*np.exp(-x*48))
+x=ar(.07);SH=flt(nz(len(x)),5500,12000)*np.exp(-x*55)
+def oud(f,d=.9):
+    x=ar(d);s=sum(np.sin(2*np.pi*f*k*x*(1+.00025*k*k)+k)/k**1.35*np.exp(-x*(3.2+1.5*k)) for k in range(1,10));return s+.4*np.sin(2*np.pi*f*1.003*x)*np.exp(-x*4)
+def bass(f,d): x=ar(d);return (np.sin(2*np.pi*f*x)+.28*np.sin(4*np.pi*f*x))*np.exp(-x*2.2)
+def pad(f,d): x=ar(d);return sum(np.sin(2*np.pi*f*r*x+p)*(1+.12*np.sin(2*np.pi*.4*x+p)) for r,p in((1,0),(1.003,1),(1.5,2),(2.002,3)))/4
+rt=146.83;H=[0,1,4,5,7,8,11,12];n=lambda k:rt*2**((H[k%7]+12*(k//7))/12)
+A=[(0,4),(1,3),(1.5,4),(2,5),(3,4),(4,3),(5,2),(5.5,3),(6,4),(7,2)]
+Bm=[(0,2),(.5,3),(1,4),(2,3),(2.5,2),(3,1),(4,2),(5,1),(5.5,2),(6,0)]
+C_=[(0,7),(1,6),(1.5,5),(2,4),(3,5),(4,4),(4.5,3),(5,2),(6,3),(7,4)]
+seq=[A,Bm,A,C_,Bm,A,C_,Bm];roots=[0,1,0,3,0,0,3,0]
+beats=int(D/b)+1
+for i in range(beats*4):   # ست عشريات، بلا أي توقف من البداية للنهاية
+    t=i*b/4;s=i%16
+    if t>33.1:break
+    if s in(0,6,8):put(MU,DM,t,.62 if s!=6 else .42)
+    if s in(4,10,12):put(MU,TK,t,.30 if s!=10 else .19,.18)
+    if s in(3,14,15):put(MU,TK,t,.09,.3)
+    if i%2==0:put(MU,SH,t,.10 if i%4 else .065,-.3)
+for p in range(8):
+    t0=p*8*b
+    for o,k in seq[p]:
+        t=t0+o*b
+        if t<32.9:put(MU,oud(n(k)*2),t,.17,-.15)
+        if t<32.9 and p in(2,3,5,6):put(MU,oud(n(k)*4,.6),t+.012,.045,.35)
+    r=n(roots[p])/2
+    for o in(0,1.5,3,4,5.5,7):
+        if t0+o*b<33:put(MU,bass(r,.62*b*1.6),t0+o*b,.25,0,.006,.06)
+    L=min(8*b+.35,D-t0)
+    if L>.5:put(MU,pad(r*2,L),max(0,t0-.12),.21,0,.3,.35)
+# ---- مؤثرات ناعمة
+def whoosh(t,d,a,lo=250,hi=3200,pan=0): x=ar(d);put(FX,flt(nz(len(x)),lo,hi)*np.sin(np.pi*x/d)**2,t,a,pan,.02,.05)
+def pop(t,f=700,a=.16,pan=0): x=ar(.14);put(FX,np.sin(2*np.pi*(f*x+1500*x*x))*np.exp(-x*24),t,a,pan)
+def click(t,a=.3): x=ar(.09);put(FX,(np.sin(2*np.pi*1100*x)*.6+np.sin(2*np.pi*240*x))*np.exp(-x*55),t,a,0,.001)
+def slide(t,f0,f1,d,a): x=ar(d);f=np.linspace(f0,f1,len(x));put(FX,np.sin(2*np.pi*np.cumsum(f)/R)*np.sin(np.pi*x/d)**.8,t,a,0,.02,.06)
+def meow(t,a=.1,up=1,d=.55):
+    x=ar(d);u=x/d;f=(560+260*np.sin(np.pi*u**.8)*up)*(1+.012*np.sin(2*np.pi*6*x));ph=2*np.pi*np.cumsum(f)/R;put(FX,(np.sin(ph)+.5*np.sin(2*ph)+.22*np.sin(3*ph))*np.sin(np.pi*u)**.8,t,a,.1,.03,.08)
+def fan(t0,t1,a): x=ar(t1-t0);f=60+70*(1-np.exp(-x*2.5));ph=2*np.pi*np.cumsum(f)/R;put(FX,np.sin(ph)*.6+.25*np.sin(2*ph)+flt(nz(len(x)),150,900)*.35,t0,a,0,.35,.35)
+meow(.45,.07);click(2.05,.4);fan(2.2,3.9,.10)
+x=ar(1.5);put(FX,flt(nz(len(x)),60,1800)*np.exp(-x*2.6),3.6,.95,0,.02,.3);x=ar(.7);put(FX,np.sin(2*np.pi*(48*x+4*(1-np.exp(-x*14))))*np.exp(-x*5),3.6,.8,0,.004,.1);whoosh(3.6,1.2,.7,200,2600)
+pop(5.05,900,.13);pop(5.32,900,.13);whoosh(5.5,.5,.18,300,1500)
+whoosh(5.85,.6,.25);x=ar(.3);put(FX,np.sin(2*np.pi*95*x)*np.exp(-x*16)+flt(nz(len(x)),400,1800)*.3*np.exp(-x*30),6.88,.6)
+slide(7.8,320,900,.55,.09);whoosh(7.8,.6,.3)
+meow(9.0,.07,1.2,.45);pop(8.7,700);pop(9.35,820);whoosh(10.25,1.0,.4)
+for t,f,p in((11.4,587.3,0),(11.9,740,.4),(12.4,880,-.4)):put(FX,oud(f,1.0),t,.2,p)
+whoosh(14.2,.5,.22);meow(15.8,.08,1.3)
+click(18.35,.5);x=ar(.8);put(FX,np.sin(2*np.pi*(150*x-55*x*x))*np.exp(-x*3.2),18.36,.22,0,.004,.1);pop(18.6,820)
+slide(19.3,300,720,.7,.08);whoosh(19.3,.75,.28);click(20.05,.42);pop(20.2,900)
+slide(21.25,1050,620,.42,.10);meow(21.35,.07,-1,.45)
+fan(23.15,26.3,.08);meow(23.6,.08,1.2);slide(24.75,280,1000,1.3,.07);whoosh(24.75,1.5,.42,300,2400);meow(25.0,.11,1.5,.9);pop(25.75,520,.18)
+whoosh(26.15,.4,.24);pop(27.2,640,.12);pop(27.35,760,.12);whoosh(28.35,.4,.16);pop(29.32,1300,.12);whoosh(31.0,.4,.18)
+for t,f in((31.35,640),(31.6,800)):pop(t,f,.08)
+# ---- صدى غرفة خفيف وتجميع
+k=ar(.7);ir=np.stack([flt(nz(len(k)),300,5000)*np.exp(-k*9) for _ in(0,1)],1);ir/=np.sqrt((ir**2).sum(0))
+rv=lambda B,w:B+w*np.stack([fftconvolve(B[:,c],ir[:,c])[:P] for c in(0,1)],1)
+MU=rv(MU,.16)[:N];FX=rv(FX,.14)[:N];tt=np.arange(N)/R
+VS,VT=29.20,28.20                       # بداية من سكتة طبيعية، بلا قص ولا تسريع
+v,_=sf.read('v.wav');v=v[int(VS*R):];v=np.concatenate([v,np.zeros(R)])[:N-int(VT*R)];f=int(.03*R);v=v.copy();v[:f]*=np.linspace(0,1,f)
+VO=np.zeros(N);VO[int(VT*R):int(VT*R)+len(v)]=v*(10**(-17/20)/np.sqrt(np.mean(v[np.abs(v)>.01]**2)))
+duck=1-.56*np.clip((tt-27.9)/.45,0,1)**2*(3-2*np.clip((tt-27.9)/.45,0,1))   # انخفاض واحد ناعم تحت الكلام
+MU/=np.sqrt(np.mean(MU**2))/10**(-19.5/20)
+FX*=.62;mu=MU*duck[:,None];fx=FX*(1-.35*np.clip((tt-27.9)/.45,0,1))[:,None]
+end=np.clip((D-tt)/.35,0,1)**.7
+M=(mu+fx+VO[:,None])*end[:,None]
+# محدد ذروة ناعم مسبق النظر
+pk=np.abs(M).max(1);M*=1.28;T=.80;pk=np.abs(M).max(1);need=np.minimum(1,T/np.maximum(pk,1e-9));from scipy.ndimage import minimum_filter1d,uniform_filter1d
+w=int(.012*R);G=uniform_filter1d(minimum_filter1d(need,2*w+1),2*w+1);M*=G[:,None]
+print('أقصى خفض dB',round(20*np.log10(G.min()),1))
+sf.write('mix5.wav',M,R,subtype='PCM_24');sf.write('mu.wav',MU,R);sf.write('vo.wav',VO,R)
