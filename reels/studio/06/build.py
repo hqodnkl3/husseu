@@ -1,0 +1,11 @@
+s=open('m.js').read()
+a=s.index('// ===== الكبابچي');z=s.index('window.draw=')
+s=s[:a]+open('new.js').read()
+s=s.replace("window.DUR=33.4","window.DUR=36.7")
+s=s.replace("['cover1.png','cover2.png','page.png'].map(tex)),CLP=[await tex('vid.png')];","['cover1.png','cover2.png','page.png'].map(tex)),CLP=await Promise.all(Array.from({length:30},(_,i)=>tex(`clip/${String(i+1).padStart(2,0)}.jpg`))),TXP=await Promise.all(['sheet.png','self.png','dol.png','build.png'].map(tex));")
+assert 'TXP' in s
+open('m6.js','w').write(s)
+h=open('r.html').read().replace('src="m.js"','src="m6.js"').replace('بزّونة فتحت كبابچي<br><b>والساحبة خانتها!</b>','بزّونة مهندسة<br><b>وخافت من البورد!</b>').replace('هفففف!','بوووم!').replace('تعرف كبابچي؟<br><b>دزها إله!</b>','تابعنا…<br><b>وافهمها صح!</b>')
+h=h.replace('.tg{','#z{top:560px;font-size:330px;color:#ff4a2a;direction:ltr;-webkit-text-stroke:44px #1a1220;paint-order:stroke fill}\n.tg{').replace('<div class="o ink" id="rw">','<div class="o" id="z"></div><div class="o ink" id="rw">')
+open('r6.html','w').write(h)
+r=open('r.js').read().replace("r.html","r6.html");open('r6.js','w').write(r)
