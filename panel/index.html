@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>ورشة آركون</title>
-<meta name="claude:search" content="Cartoon control room in Arabic for running a page's daily reels, posts and stories. Shows a countdown to the next item, its video and ready caption, the schedule, reel analytics with retention curves, approvals to accept or reject, and a box for sending orders to Claude. Ink-outlined workshop with an animated orange cat. Also: content calendar, social media dashboard.">
+<meta name="claude:search" content="Cartoon control room in Arabic for running a page's daily reels, posts and stories. Shows a countdown to the next item, its video and ready caption, the schedule, reel analytics that refresh every five minutes with retention curves, approvals to accept or reject, and a box for sending orders to Claude. Ink-outlined workshop with an animated orange cat. Also: content calendar, social media dashboard.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@400;600;800&display=swap">
 <style>
@@ -165,7 +165,7 @@ dialog::backdrop{background:#1a0d20b8}
 </div>
 <section id="v-dates" hidden><div class="head"><h2>المواعيد</h2><p class="soft">كل الأوقات بتوقيت بغداد</p></div><div id="days"></div></section>
 <section id="v-stats" hidden><div class="head"><h2>التحليلات</h2><button class="b" id="refresh">حدّث الأرقام</button></div>
- <p id="find" style="font-size:20px;font-weight:600;max-width:70ch;margin-bottom:16px"></p>
+ <p id="find" style="font-size:20px;font-weight:600;max-width:70ch"></p><p class="auto soft" style="margin:2px 0 6px"></p><button class="b y" data-auto hidden style="margin-bottom:12px">شغّل التحديث التلقائي</button><p id="mine" class="soft" style="max-width:70ch;margin-bottom:14px"></p>
  <div class="chips" id="chips" role="group" aria-label="اختار الريلز"></div><div class="kpi" id="kpi"></div>
  <div class="two" style="margin-top:0"><div class="card"><h3>وين يطلعون الناس؟</h3><p class="soft" id="pnote"></p><div class="plot"><svg id="plot" role="img" aria-label="نسبة الباقين بكل ثانية"></svg><div id="tip" hidden></div></div><details><summary>الأرقام كجدول</summary><div class="scroll" id="ptab"></div></details></div>
  <div class="card"><h3>المشاهدات لكل ريلز</h3><ul class="bars" id="bars"></ul></div></div>
@@ -184,7 +184,7 @@ dialog::backdrop{background:#1a0d20b8}
 <script>
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),num=n=>n==null?'—':Number(n).toLocaleString('en-US');
-const S={items:[],stats:[],approvals:[],orders:[],state:{}};let db=null,mcp=null,loaded=false,offline=false,sel=null,openId=null,ctx=null,draft={};
+const S={items:[],stats:[],approvals:[],orders:[],state:{},live:{}};let db=null,mcp=null,loaded=false,offline=false,sel=null,openId=null,ctx=null,draft={};
 const TZ='Asia/Baghdad',F=o=>new Intl.DateTimeFormat('ar-IQ-u-nu-latn',{timeZone:TZ,...o});
 const fT=F({hour:'numeric',minute:'2-digit',hour12:true}),fD=F({weekday:'long',day:'numeric',month:'numeric'}),fK=new Intl.DateTimeFormat('en-CA',{timeZone:TZ});
 const ms=x=>Date.parse(x)||0,T=x=>fT.format(ms(x)),K=x=>fK.format(x);
@@ -215,7 +215,7 @@ function draw(){
  $('lamp').setAttribute('fill',offline?'#d8323a':loaded?'#3be08c':'#ffc928');
  put($('feed'),(s.log||[]).map(l=>`<li><strong>${esc(T(l.at))}</strong> ${esc(l.text)}</li>`).join('')||'<li class="soft">بعد ماكو شي مسجل.</li>');
  const c=s.credits||{},pc=c.total?Math.min(100,c.left/c.total*100):0;
- put($('shop'),`<p style="margin-top:8px">نقاط الصوت الباقية: <strong>حوالي ${num(c.left)}</strong> من ${num(c.total)}</p><div class="meter"><b style="width:${pc}%"></b></div><p class="soft">${esc(c.note||'')}</p><p style="margin-top:10px">متابعين الصفحة: <strong>${num(s.followers)}</strong></p>`);
+ put($('shop'),`<p style="margin-top:8px">نقاط الصوت الباقية: <strong>حوالي ${num(c.left)}</strong> من ${num(c.total)}</p><div class="meter"><b style="width:${pc}%"></b></div><p class="soft">${esc(c.note||'')}</p><p style="margin-top:10px">متابعين الصفحة: <strong>${num(S.live.followers??s.followers)}</strong></p>${S.stats.slice().sort((a,b)=>ms(b.posted)-ms(a.posted)).slice(0,3).map(r=>`<p>${esc(r.title)}: <strong>${num(r.views)}</strong> مشاهدة</p>`).join('')}<p class="soft auto" style="margin-top:8px"></p>`);
  /* dates */
  const by={};for(const i of S.items)if(i.at&&i.status!=='dropped')(by[K(ms(i.at))]??=[]).push({...i,t:ms(i.at)});
  for(const j of s.jobs||[])(by[K(ms(j.at))]??=[]).push({job:j,t:ms(j.at)});
@@ -229,23 +229,25 @@ function draw(){
  put($('olist'),S.orders.slice().sort((a,b)=>ms(b.at)-ms(a.at)).slice(0,40).map(o=>`<li class="card"><p class="pre">${esc(o.text)}</p><p><span class="st ${o.status==='done'?'ok':''}">${OS[o.status]||OS.new}</span> <span class="soft">${esc(ago(o.at))}</span></p>${o.reply?`<p class="rep pre">${esc(o.reply)}</p>`:''}</li>`).join('')||'<li class="card empty">بعد ما انطيتني أي أمر من هنا.</li>');
  stats();if(openId)acts();tick()}
 function stats(){
- const L=S.stats.slice().sort((a,b)=>ms(b.posted)-ms(a.posted));if(!L.some(r=>r.id===sel))sel=(L.find(r=>r.main)||L[0])?.id;
- $('find').textContent=S.state.finding||'';
+ const L=S.stats.slice().sort((a,b)=>ms(b.posted)-ms(a.posted));if(!L.some(r=>r.id===sel))sel=L[0]?.id;
+ const nw=L[0];if(nw){const g=gain(nw);$('find').textContent=`أحدث ريلز «${nw.title}»: ${num(nw.views)} مشاهدة`+(g?`، زاد ${num(g.d)} خلال ${g.t}.`:'.')}else $('find').textContent='';
+ $('mine').textContent=S.state.finding?`رأيي${S.state.updated?' الساعة '+T(S.state.updated):''}: ${S.state.finding}`:'';
  put($('chips'),L.map(r=>`<button class="b" data-sel="${esc(r.id)}" aria-pressed="${r.id===sel}">${esc(r.title)}</button>`).join(''));
  const r=L.find(x=>x.id===sel);
  put($('kpi'),r?[[num(r.views),'مشاهدة'],[num(r.viewers),'مشاهدة أولى بدون الإعادة'],[r.avg==null?'—':r.avg+' ث','متوسط المشاهدة'],[num((r.likes||0)+(r.comments||0)),'إعجاب وتعليق']].map(x=>`<div class="card"><b>${x[0]}</b>${x[1]}</div>`).join(''):'<p class="card empty">الأرقام تبين بعد أول تحليل.</p>');
  $('pnote').textContent=r?`طوله ${Math.round(r.len)} ثانية. القراءة ${ago(r.read)}.${r.weak?' العدد قليل، فالمنحنى تقريبي.':''}`:'';
  const mx=Math.max(1,...L.map(x=>x.views||0));
  put($('bars'),L.map(x=>`<li>${esc(x.title)}<div><u style="width:${(x.views||0)/mx*78}%"></u><strong>${num(x.views)}</strong></div></li>`).join(''));
- put($('ptab'),r?`<table><tr><th>الثانية</th><th>الباقين</th></tr>${(r.curve||[]).map((v,i)=>`<tr><td>${i}</td><td>${Math.round(v*100)}%</td></tr>`).join('')}</table>`:'');
+ put($('ptab'),r?`<table><tr><th>الثانية</th><th>الباقين</th></tr>${(r.curve||[]).map((v,i)=>`<tr><td>${(i*r.len/40).toFixed(1)}</td><td>${Math.round(v*100)}%</td></tr>`).join('')}</table>`:'');
  put($('less'),(S.state.lessons||[]).map(l=>`<li style="padding:10px 0;border-top:2px dashed var(--grid)">${esc(l)}</li>`).join(''));plot()}
+const gain=r=>{const h=r.history||[],a=(ms(r.read)-ms(r.posted))/36e5;if(!h.length)return null;const b=h.filter(x=>x[0]<=a-1).pop()||h[0],t=a-b[0],d=(r.views||0)-b[1];if(t<.05||d<=0)return null;const m=Math.round(t*60);return{d,t:m<90?`آخر ${m} دقيقة`:`آخر ${Math.round(t)} ساعة`}};
 let G=null;
 function plot(){const sv=$('plot'),W=sv.clientWidth,H=270,r=S.stats.find(x=>x.id===sel),c=r?.curve||[];$('tip').hidden=true;if(!W||c.length<2){sv.innerHTML='';G=null;return}
  const l=44,b=30,t=30,X=i=>l+i/(c.length-1)*(W-l-14),Y=v=>t+(1-v)*(H-t-b);
- let d=1,big=0;for(let i=1;i<c.length;i++)if(c[i-1]-c[i]>big){big=c[i-1]-c[i];d=i}
+ const sec=i=>+(i*r.len/40).toFixed(1);let d=1,big=0;for(let i=1;i<c.length;i++)if(c[i-1]-c[i]>big){big=c[i-1]-c[i];d=i}
  const p=c.map((v,i)=>`${i?'L':'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
- sv.innerHTML=[0,.5,1].map(v=>`<line x1="${l}" x2="${W-14}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)" stroke-width="2"/><text x="${l-6}" y="${Y(v)+5}" text-anchor="end" direction="ltr">${v*100}%</text>`).join('')+c.map((_,i)=>i%10?'':`<text x="${X(i)}" y="${H-6}" text-anchor="middle">${i}</text>`).join('')+`<path d="${p}L${X(c.length-1)} ${Y(0)}L${X(0)} ${Y(0)}Z" fill="var(--teal)" opacity=".18"/><path d="${p}" fill="none" stroke="var(--teal)" stroke-width="3" stroke-linejoin="round"/><circle cx="${X(d)}" cy="${Y(c[d])}" r="7" fill="var(--org)" stroke="var(--card)" stroke-width="2"/><text x="${X(d)+14}" y="${Y(c[d])-12}" text-anchor="end" style="fill:var(--ink);font-weight:800">أكبر طلعة: ثانية ${d}</text><line id="cur" y1="${t}" y2="${H-b}" stroke="var(--ink)" stroke-width="2" visibility="hidden"/>`;G={X,c,W,l}}
-const hov=e=>{if(!G)return;const x=e.clientX-$('plot').getBoundingClientRect().left,i=Math.max(0,Math.min(G.c.length-1,Math.round((x-G.l)/(G.W-G.l-14)*(G.c.length-1)))),cx=G.X(i),cu=$('cur');cu.setAttribute('x1',cx);cu.setAttribute('x2',cx);cu.setAttribute('visibility','visible');const tp=$('tip');tp.hidden=false;tp.textContent=`ثانية ${i}: باقي ${Math.round(G.c[i]*100)}%`;tp.style.left=Math.max(0,Math.min(G.W-tp.offsetWidth,cx-tp.offsetWidth/2))+'px'};
+ sv.innerHTML=[0,.5,1].map(v=>`<line x1="${l}" x2="${W-14}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)" stroke-width="2"/><text x="${l-6}" y="${Y(v)+5}" text-anchor="end" direction="ltr">${v*100}%</text>`).join('')+c.map((_,i)=>i%10?'':`<text x="${X(i)}" y="${H-6}" text-anchor="middle">${Math.round(sec(i))}</text>`).join('')+`<path d="${p}L${X(c.length-1)} ${Y(0)}L${X(0)} ${Y(0)}Z" fill="var(--teal)" opacity=".18"/><path d="${p}" fill="none" stroke="var(--teal)" stroke-width="3" stroke-linejoin="round"/><circle cx="${X(d)}" cy="${Y(c[d])}" r="7" fill="var(--org)" stroke="var(--card)" stroke-width="2"/><text x="${X(d)+14}" y="${Y(c[d])-12}" text-anchor="end" style="fill:var(--ink);font-weight:800">أكبر طلعة: ثانية ${sec(d)}</text><line id="cur" y1="${t}" y2="${H-b}" stroke="var(--ink)" stroke-width="2" visibility="hidden"/>`;G={X,c,W,l,sec}}
+const hov=e=>{if(!G)return;const x=e.clientX-$('plot').getBoundingClientRect().left,i=Math.max(0,Math.min(G.c.length-1,Math.round((x-G.l)/(G.W-G.l-14)*(G.c.length-1)))),cx=G.X(i),cu=$('cur');cu.setAttribute('x1',cx);cu.setAttribute('x2',cx);cu.setAttribute('visibility','visible');const tp=$('tip');tp.hidden=false;tp.textContent=`ثانية ${G.sec(i)}: باقي ${Math.round(G.c[i]*100)}%`;tp.style.left=Math.max(0,Math.min(G.W-tp.offsetWidth,cx-tp.offsetWidth/2))+'px'};
 $('plot').addEventListener('pointermove',hov);$('plot').addEventListener('pointerdown',hov);$('plot').addEventListener('pointerleave',()=>{$('tip').hidden=true;$('cur')?.setAttribute('visibility','hidden')});
 const plotRO=new ResizeObserver(plot);plotRO.observe($('plot'));
 /* ---- countdown ---- */
@@ -253,7 +255,7 @@ let min=0;
 function tick(){const i=queue()[0],c=$('clock');if(!i){$('bwhen').textContent=loaded?'ماكو شي بالطابور هسه':offline?'ما وصلت للبيانات':'دا أفتح الورشة…';$('btitle').textContent=loaded?'الجاي أجهزه بدورة الليل':offline?'جرّب تفتحها من جديد':'لحظة';c.textContent=loaded?'ارتاح':'…';c.className='word';$('bopen').hidden=true;return}
  const d=ms(i.at)-Date.now();$('bwhen').textContent=`النشر الجاي: ${TY[i.type]}، ${when(i)}`;$('btitle').textContent=i.title;$('bopen').hidden=false;$('bopen').dataset.item=i.id;
  if(d<=0){c.textContent='حان وقته!';c.className='word'}else{const s=Math.floor(d/1e3),z=n=>String(n).padStart(2,'0');c.className='';c.textContent=`${z(Math.floor(s/3600))}:${z(Math.floor(s/60)%60)}:${z(s%60)}`}}
-setInterval(()=>{tick();const m=Math.floor(Date.now()/6e4);if(m!==min){min=m;draw()}},1000);
+setInterval(()=>{tick();autoLine();const m=Math.floor(Date.now()/6e4);if(m!==min){min=m;draw()}},1000);
 /* ---- detail sheet ---- */
 function acts(){const i=S.items.find(x=>x.id===openId);if(!i)return;const w=word(i);$('swhen').textContent=when(i)+'، '+w[0];
  put($('sact'),(i.caption?'<button class="b y" data-copy>انسخ الوصف</button>':'')+(blob(i.media)?'<button class="b" data-save>نزّل الملف</button>':'')+(i.status==='published'?'<button class="b" data-unpub>رجّعه غير منشور</button>':i.status==='making'?'':'<button class="b g" data-pub>نشرته</button>')+(i.status==='published'?'':'<button class="b" data-fix>أريد تعديل</button>')+(/^https:\/\//.test(i.url||'')?`<a class="b" style="text-decoration:none;color:inherit" href="${esc(i.url)}" target="_blank" rel="noopener">افتحه بفيسبوك</a>`:''))}
@@ -274,7 +276,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
  else if(d.item)show(d.item);
  else if(d.sel){sel=d.sel;stats()}
  else if(d.q){$('otext').value=d.q;$('otext').focus();save()}
- else if(b.id==='refresh'){b.disabled=true;await order('حدّث أرقام الريلزات','refresh');setTimeout(()=>b.disabled=false,6e4)}
+ else if(b.id==='refresh'){b.disabled=true;if(mcp&&statsIn)await pull(true);else await order('حدّث أرقام الريلزات','refresh');b.disabled=false}
+ else if('auto'in d){b.disabled=true;await pull(true);b.disabled=false}
  else if('copy'in d){try{await navigator.clipboard.writeText($('scap').textContent);toast('انّسخ الوصف. الصگه بفيسبوك.')}catch{getSelection().selectAllChildren($('scap'));toast('ظللت الوصف، سوّي نسخ بإيدك.')}}
  else if('save'in d){const i=S.items.find(x=>x.id===openId);b.disabled=true;toast('دا أجهّز الملف…');try{const dl=await claude.use('downloads');if(!dl)throw 0;const r=await fetch(blob(i.media));if(!r.ok)throw 0;await dl.save({filename:i.id+(i.type==='reel'?'.mp4':'.jpg'),data:await r.blob()});toast('جاهز. من الآيفون اختار «حفظ الفيديو» أو «حفظ في الملفات».')}catch(x){if(x?.code!=='declined')toast('ما نزل من هنا. الملف نفسه أدزلك إياه بالمحادثة وقت النشر.')}b.disabled=false}
  else if('pub'in d||'unpub'in d){const i=S.items.find(x=>x.id===openId),p='pub'in d;b.disabled=true;try{await db.doc('items/'+i.id).update({status:p?'published':'ready',publishedAt:p?now():null});await order(p?`نشرت ${TY[i.type]} «${i.title}». تأكد أنه ظاهر للناس وحلله.`:`رجّعت ${TY[i.type]} «${i.title}» غير منشور.`,p?'published':'unpublished',i.id)}catch(x){fail(x)}b.disabled=false}
@@ -289,6 +292,28 @@ $('af').addEventListener('submit',async e=>{e.preventDefault();const v=$('atext'
  if(c.t==='ap')await decide(S.approvals.find(x=>x.id===c.id),'changes','أريد تعديل',v);else{const i=S.items.find(x=>x.id===c.id);ok=await order(`تعديل على ${TY[i.type]} «${i.title}»:\n${v}`,'change',c.id)}
  if(sb)sb.disabled=false;if(ok){$('atext').value='';$('ask').close()}});
 $('of').addEventListener('submit',async e=>{e.preventDefault();const v=$('otext').value.trim();if(!v)return $('otext').focus();$('osend').disabled=true;if(await order(v,'free'))$('otext').value='';$('osend').disabled=false;save()});
+/* ---- live numbers: every 5 minutes while the page is open ---- */
+const LIVE='xW06RVywbFVq59jF',EVERY=3e5;let statsIn=false,busy=false,off='',tried=0,miss='';
+const lastRead=()=>Math.max(0,...S.stats.map(r=>ms(r.read)),ms(S.live.at));
+const due=()=>Math.max(lastRead(),tried)+EVERY;
+function autoLine(){const w=Math.max(0,due()-Date.now()),t=busy?'دا أقرأ الأرقام من فيسبوك…':off?off:!mcp?'التحديث التلقائي ينتظر ربط n8n.':`${miss}يتحدث وحده كل 5 دقائق وهي مفتوحة. الجاي بعد ${Math.floor(w/6e4)}:${String(Math.floor(w/1e3)%60).padStart(2,'0')}`;
+ for(const e of document.querySelectorAll('.auto'))if(e.textContent!==t)e.textContent=t;document.querySelector('[data-auto]').hidden=!off||busy;if(!busy&&!off&&w<=0)pull()}
+const n8n=async(t,a)=>{const p=(await mcp.callTool('n8n',t,a,{cache:false})).payload;return typeof p==='string'?JSON.parse(p):p},nap=t=>new Promise(r=>setTimeout(r,t));
+async function pull(force){
+ if(busy||!mcp||!db||!statsIn||document.hidden||(!force&&(off||Date.now()<due())))return;
+ busy=true;tried=Date.now();autoLine();
+ try{const x=await n8n('execute_workflow',{workflowId:LIVE,executionMode:'manual'});if(!x?.executionId)throw{code:'tool_error'};
+  let e;for(let i=0;i<12;i++){await nap(i?3e3:5e3);e=await n8n('get_workflow_execution',{workflowId:LIVE,executionId:x.executionId,includeData:true,nodeNames:['Live Rows']});if(!['running','new','waiting'].includes(e?.execution?.status))break}
+  const rows=e?.data?.resultData?.runData?.['Live Rows']?.[0]?.data?.main?.[0]?.map(i=>i.json);if(e?.execution?.status!=='success'||!rows?.length)throw{code:'fb'};
+  const at=now(),old=Math.min(...S.stats.map(r=>ms(r.posted)));
+  for(const r of rows){if(!/^\d+$/.test(r.id)||r.views==null)continue;const p=S.stats.find(s=>s.id===r.id);if(!p&&!(ms(r.posted)>old))continue;
+   const age=Math.round((ms(at)-ms(r.posted))/36e4)/10,h=(p?.history||[]).slice(-80);if(!h.length||h[h.length-1][1]!==r.views)h.push([age,r.views]);
+   const v={read:at,len:r.len,views:r.views,avg:r.avg??p?.avg??null,viewers:r.viewers??p?.viewers??null,likes:r.likes,comments:r.comments,url:r.url,history:h,weak:(r.viewers??0)<150};if(r.curve?.length>1)v.curve=r.curve;
+   if(p)await db.doc('stats/'+r.id).update(v);else await db.doc('stats/'+r.id).set({...v,posted:r.posted,title:r.hook.replace(/[^\p{L}\p{N}\s،؟]+/gu,' ').replace(/\s+/g,' ').trim().slice(0,42)||'ريلز جديد'})}
+  await db.doc('meta/live').set({at,followers:rows[0].followers??null});off='';miss='';if(force)toast('تحدّثت الأرقام من فيسبوك.');
+ }catch(e){console.warn(e);const c=e?.code;off=['approval_required','consent_required','cancelled','not_granted'].includes(c)?'التحديث التلقائي ينتظر سماحك لـ n8n.':['needs_reauth','server_not_connected','blocked_by_policy','not_in_manifest'].includes(c)?'ربط n8n مو شغال من هالجهاز. أعد ربطه من إعدادات كلود.':'';miss=off?'':'ما وصلت الأرقام هالمرة. ';if(force)toast(off||'ما وصلت الأرقام هالمرة. أجرب مرة ثانية بعد 5 دقائق.')}
+ busy=false;autoLine()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull()});
 /* ---- cat ---- */
 let ci=0;$('catbtn').addEventListener('click',()=>{const q=queue()[0],p=S.approvals.filter(a=>a.status==='pending').length,L=['مياو! '+(q?`الجاي ${TY[q.type]} ${when(q)}.`:'ماكو شي بالطابور.'),p?`عندك ${p} قرارات تنتظرك بالموافقات.`:'ماكو قرارات تنتظرك.','تريد شي؟ اكتبه بصفحة الأوامر.',S.state.now||'أراقب الورشة.'];$('say').textContent=L[ci++%L.length];const c=$('cat');c.classList.remove('hop');void c.getBoundingClientRect();c.classList.add('hop')});
 /* ---- boot ---- */
@@ -299,11 +324,12 @@ tab();draw();
 (async()=>{
  const slow=setTimeout(()=>{if(!loaded){offline=true;draw()}},12000);
  if(!self.claude?.use)return;
- claude.use('mcp').then(m=>mcp=m,()=>{});
+ claude.use('mcp').then(m=>{mcp=m;pull()},()=>{});
  db=await claude.use('db').catch(()=>null);if(!db){offline=true;clearTimeout(slow);return draw()}
  const err=e=>{console.warn(e);offline=true;clearTimeout(slow);draw()};let first=true;
+ db.doc('meta/live').onSnapshot(s=>{S.live=s.data()||{};draw()},err);
  db.doc('meta/state').onSnapshot(s=>{S.state=s.data()||{};if(S.state.now&&first){first=false}if(S.state.now)$('say').textContent=S.state.now;draw()},err);
- for(const k of['items','stats','approvals','orders'])db.collection(k).onSnapshot(q=>{S[k]=q.docs.map(d=>({...d.data(),id:d.id}));if(k==='items'&&(q.size||!q.metadata.fromCache)){loaded=true;offline=false;clearTimeout(slow)}draw()},err);
+ for(const k of['items','stats','approvals','orders'])db.collection(k).onSnapshot(q=>{S[k]=q.docs.map(d=>({...d.data(),id:d.id}));if(k==='stats'&&!q.metadata.fromCache){statsIn=true;pull()}if(k==='items'&&(q.size||!q.metadata.fromCache)){loaded=true;offline=false;clearTimeout(slow)}draw()},err);
 })();
 }
 </script>
