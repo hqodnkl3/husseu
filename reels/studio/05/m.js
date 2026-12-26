@@ -232,5 +232,5 @@ window.draw=t=>{t=Math.min(t,DUR-.001);TG=SVG='';BKR.visible=BKM.visible=false;f
  render();tagsEl.innerHTML=TG;sv.innerHTML=SVG;
  $('h').style.opacity=t<3.55?1:0;$('h').style.transform=`scale(${1+.03*sin(t*5)})`;const b=t-3.72;$('bm').style.opacity=b>0&&b<.95?1:0;$('bm').style.transform=`rotate(-9deg) translateX(${8*sin(t*60)}px) scale(${.4+.6*bk(b/.16)})`;$('rw').style.opacity=rw?1:0;$('sl').style.opacity=rw?1:0;
  const w=CAP.find(q=>t>=q[1]&&t<q[2]),c=$('cap');c.style.opacity=w?1:0;if(w){if(c._w!=w[0]){c.innerHTML=w[0];c._w=w[0]}c.style.transform=`scale(${.8+.2*bk((t-w[1])/.14)})`}
- const e=t-31.15;$('end').style.opacity=e>0?1:0;[['.t',0],['#c0',.2],['#c1',.3],['#c2',.45]].forEach(([s,d])=>{$('end').querySelector(s).style.transform=`scale(${Math.max(0,bk((e-d)/.35))})`});$('end').querySelector('.t').style.opacity=1};
+ const e=t-31.15;$('end').style.opacity=e>0?1:0;[['.t',0],['#c0',.15],['#c1',.4],['#c2',.25],['#c3',.55]].forEach(([s,d])=>{$('end').querySelector(s).style.transform=`scale(${Math.max(0,bk((e-d)/.3))*(s=='#c2'&&e>.7?1+.035*sin((e-.7)*9):1)})`});$('end').querySelector('.t').style.opacity=1};
 draw(0);window.OK=1;
