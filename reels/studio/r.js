@@ -1,0 +1,5 @@
+const {chromium}=require('playwright'),fs=require('fs');const [,,mode,...a]=process.argv,W=4,FPS=30;
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--allow-file-access-from-files']});const mk=async()=>{const p=await b.newPage({viewport:{width:1080,height:1920}});p.on('pageerror',e=>console.log('ERR',e.message));await p.goto('file://'+__dirname+'/r.html');await p.waitForFunction('window.OK');return p};
+if(mode=='s'){const p=await mk();console.log(await p.evaluate('DUR'));let i=0;for(const t of a){await p.evaluate(t=>draw(t),+t);await p.screenshot({path:`s${String(i++).padStart(2,0)}.jpg`,type:'jpeg',quality:85})}}
+else{fs.mkdirSync('o',{recursive:true});const P=await Promise.all(Array.from({length:W},mk)),N=Math.round(await P[0].evaluate('DUR')*FPS);console.log('N',N);await Promise.all(P.map(async(p,w)=>{for(let i=w;i<N;i+=W){const f=`o/${String(i).padStart(5,0)}.jpg`;await p.evaluate(t=>draw(t),i/FPS);await p.screenshot({path:f,type:'jpeg',quality:94})}}))}
+await b.close()})()
